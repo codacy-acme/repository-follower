@@ -32,14 +32,13 @@ from __future__ import annotations
 
 import argparse
 import getpass
-import http.client
 import json
 import logging
 import os
 import sys
-import urllib.error
 import urllib.parse
-import urllib.request
+
+import requests
 
 logger = logging.getLogger(__name__)
 
@@ -57,28 +56,21 @@ class ApiError(Exception):
 def api_request(method: str, base: str, path: str, token: str, params: dict | None = None,
                  body: dict | None = None) -> dict:
     url = f"{base}{path}"
-    if params:
-        url += "?" + urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
     headers = {"api-token": token, "Accept": "application/json"}
-    data = None
-    if body is not None:
-        data = json.dumps(body).encode()
-        headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(url, method=method, data=data, headers=headers)
-    logger.debug("%s %s", method, url)
+    logger.debug("%s %s %s", method, url, params or "")
     try:
-        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_SECONDS) as resp:
-            raw = resp.read()
-            result = json.loads(raw) if raw else {}
-            logger.debug("Response: %s", json.dumps(result, indent=2) if result else "<empty>")
-            return result
-    except urllib.error.HTTPError as e:
-        detail = e.read().decode(errors="replace")
-        logger.error("HTTP %s calling %s %s: %s", e.code, method, path, detail)
-        raise ApiError(e.code) from e
-    except (OSError, http.client.HTTPException, ValueError) as e:
+        # Redirects are not followed, so the token is only ever sent to the configured server.
+        resp = requests.request(method, url, headers=headers, params=params, json=body,
+                                timeout=REQUEST_TIMEOUT_SECONDS, allow_redirects=False)
+        if resp.status_code >= 300:
+            logger.error("HTTP %s calling %s %s: %s", resp.status_code, method, path, resp.text)
+            raise ApiError(resp.status_code)
+        result = resp.json() if resp.content else {}
+    except (requests.RequestException, ValueError) as e:
         logger.error("Error calling %s %s: %s", method, path, e)
         raise ApiError(str(e)) from e
+    logger.debug("Response: %s", json.dumps(result, indent=2) if result else "<empty>")
+    return result
 
 
 def paginate(method: str, base: str, path: str, token: str, params: dict | None = None):
@@ -317,6 +309,8 @@ def main() -> int:
 
     if bool(args.provider) != bool(args.organization):
         parser.error("--provider and --organization must be used together")
+    if not args.baseurl.lower().startswith("https://"):
+        parser.error("--baseurl must start with https://")
     if args.reponames and not args.organization:
         parser.error("--reponames requires --provider and --organization")
 

@@ -13,7 +13,8 @@ A Python script that automates the process of following repositories in Codacy. 
 
 ## Prerequisites
 
-- Python 3.7 or later, no third-party packages
+- Python 3.7 or later
+- `requests` (`pip install requests`)
 
 ## Authentication
 
@@ -54,14 +55,14 @@ With no terminal attached (cron, CI) and no `--all` or `--reponames`, a run with
 - `--filter`: `Synced` (default, repositories you have access to), `NotSynced` (fetched from the Git provider) or `AllSynced` (all in the organization, admin only)
 - `--not-followed-only`: in interactive mode, hide repositories you already follow
 - `--dry-run`: print intended actions only
-- `--baseurl`: Codacy server address (default: `https://api.codacy.com`)
+- `--baseurl`: Codacy server address, `https://` only (default: `https://api.codacy.com`)
 - `--debug`: debug logging, including API responses
 
 ## Upgrading from 1.x
 
 - Run from a terminal without `--all` or `--reponames`, the script now asks instead of following everything.
 - Repositories not in Codacy are skipped unless you pass `--add-missing`.
-- The `requests` package is no longer needed.
+- `--baseurl` must use `https://`.
 
 ## Exit Codes
 
@@ -112,7 +113,7 @@ For issues with:
 - Interactive selection, dry-run, and multi-organization support
 - Token from the environment or a prompt
 - Adding repositories is opt-in via `--add-missing`
-- Standard library only
+- `--baseurl` restricted to `https://`
 
 ### v1.0.0
 - Initial release with merged functionality
